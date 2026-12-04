@@ -16,6 +16,8 @@ app:
       uri: http://telegram-bot-adapter:8080
     interval-repetition-service:
       uri: http://interval-repetition-service:8080
+    api-tests-runner:
+      uri: http://api-tests-runner:8080
   cors:
     allowed-origins: "http://localhost:[*],https://localhost:[*],http://127.0.0.1:[*],https://127.0.0.1:[*]"
   swagger:
