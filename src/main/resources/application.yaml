@@ -87,6 +87,12 @@ spring:
               uri: ${app.routes.interval-repetition-service.uri}
               predicates:
                 - Path=/api/interval-repetition/**
+            - id: api-tests-runner
+              uri: ${app.routes.api-tests-runner.uri}
+              predicates:
+                - Path=/api/api-tests-runner/**
+              filters:
+                - RewritePath=^/api/api-tests-runner(?<segment>/.*)?$, /api$\{segment}
 
 
 app:
@@ -110,6 +116,8 @@ app:
       uri: ${TELEGRAM_BOT_ADAPTER_URI}
     interval-repetition-service:
       uri: ${INTERVAL_REPETITION_SERVICE_URI}
+    api-tests-runner:
+      uri: ${API_TESTS_RUNNER_URI}
   cors:
     allowed-origins: https://miniapp.platform.zhukovsd.it
   swagger:
