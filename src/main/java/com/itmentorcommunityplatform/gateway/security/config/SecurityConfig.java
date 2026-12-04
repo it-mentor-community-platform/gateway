@@ -21,6 +21,7 @@ import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.security.oauth2.jwt.JwtDecoder;
 import org.springframework.security.provisioning.InMemoryUserDetailsManager;
 import org.springframework.security.web.SecurityFilterChain;
+import org.springframework.security.web.authentication.HttpStatusEntryPoint;
 import org.springframework.web.cors.CorsConfiguration;
 import org.springframework.web.cors.CorsConfigurationSource;
 import org.springframework.web.cors.UrlBasedCorsConfigurationSource;
@@ -34,6 +35,7 @@ import java.util.List;
 public class SecurityConfig {
 
     private static final String API_SERVICE_INTERNAL_PATTERN = "/api/{service:^(?!$).+}/internal/**";
+    private static final String API_TESTS_RUNNER_PATTERN = "/api/api-tests-runner/**";
     private static final String ACCESS_TOKEN_HEADER_NAME = "X-Access-Token";
     private static final String SWAGGER_DOCS_PATTERN = "/api/*/v3/api-docs";
 
@@ -47,7 +49,7 @@ public class SecurityConfig {
     @Bean
     @Order(1)
     public SecurityFilterChain basicAuthInMemorySecurityFilterChain(HttpSecurity http,
-                                                           InMemoryUserDetailsManager inMemoryUds) throws Exception {
+                                                                    InMemoryUserDetailsManager inMemoryUds) throws Exception {
         return http
                 .securityMatcher("/actuator/**")
                 .csrf(csrf -> csrf.disable())
@@ -77,6 +79,27 @@ public class SecurityConfig {
 
     @Bean
     @Order(3)
+    public SecurityFilterChain apiTestsRunnerSecurityFilterChain(HttpSecurity http) throws Exception {
+        return http
+                .securityMatcher(API_TESTS_RUNNER_PATTERN)
+                .csrf(csrf -> csrf.disable())
+                .cors(Customizer.withDefaults())
+                .sessionManagement(session -> session
+                        .sessionCreationPolicy(SessionCreationPolicy.STATELESS))
+                .authorizeHttpRequests(auth -> auth
+                        .requestMatchers(API_SERVICE_INTERNAL_PATTERN).denyAll()
+                        .anyRequest().permitAll()
+                )
+                .exceptionHandling(exceptions -> exceptions
+                        .authenticationEntryPoint(
+                                new HttpStatusEntryPoint(HttpStatus.FORBIDDEN)
+                        ))
+                .build();
+    }
+
+
+    @Bean
+    @Order(4)
     @ConditionalOnProperty(
             name = "app.swagger.basic-auth.enabled",
             havingValue = "true")
@@ -95,7 +118,7 @@ public class SecurityConfig {
     }
 
     @Bean
-    @Order(4)
+    @Order(5)
     public SecurityFilterChain securityFilterChain(HttpSecurity http) throws Exception {
         return http
                 .csrf(csrf -> csrf.disable())
@@ -119,10 +142,10 @@ public class SecurityConfig {
         response.setStatus(HttpStatus.UNAUTHORIZED.value());
         response.setContentType("application/json");
         response.getWriter().write("""
-        {
-            "message": "%s"
-        }
-        """.formatted(message));
+                {
+                    "message": "%s"
+                }
+                """.formatted(message));
     }
 
     @Bean
