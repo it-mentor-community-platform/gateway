@@ -5,13 +5,20 @@ import org.springframework.beans.factory.annotation.Autowired;
 import org.springframework.context.annotation.Bean;
 import org.springframework.context.annotation.Configuration;
 import org.springframework.context.annotation.Primary;
-import org.springframework.web.servlet.function.HandlerFilterFunction;
 import org.springframework.web.servlet.function.RouterFunction;
-import org.springframework.web.servlet.function.RouterFunctions;
 import org.springframework.web.servlet.function.ServerResponse;
+import org.springframework.web.util.pattern.PathPattern;
+import org.springframework.web.util.pattern.PathPatternParser;
+
+import java.util.List;
 
 @Configuration
 public class GlobalGatewayRouterConfig {
+
+    private static final List<PathPattern> JWT_CLAIMS_EXCLUDED_PATHS = List.of(
+            PathPatternParser.defaultInstance.parse("/api/telegram-bot-adapter/**"),
+            PathPatternParser.defaultInstance.parse("/api/api-tests-runner/**")
+    );
 
     private final JwtClaimsToHeaderFilter jwtClaimsFilter;
 
@@ -25,17 +32,18 @@ public class GlobalGatewayRouterConfig {
     public RouterFunction<ServerResponse> globalRouterFunction(
             RouterFunction<ServerResponse> defaultRouter) {
 
-        HandlerFilterFunction<ServerResponse, ServerResponse> filter =
-                HandlerFilterFunction.ofRequestProcessor(jwtClaimsFilter);
+        return defaultRouter.filter((request, next) -> {
 
-        return RouterFunctions.route()
-                .nest(request -> !request.path().startsWith("/api/telegram-bot-adapter"), builder -> builder
-                        .add(defaultRouter)
-                        .filter(filter)
-                )
-                .nest(request -> request.path().startsWith("/api/telegram-bot-adapter"),
-                        builder -> builder.add(defaultRouter)
-                )
-                .build();
+            boolean skipJwtClaims = JWT_CLAIMS_EXCLUDED_PATHS.stream()
+                    .anyMatch(pattern -> pattern.matches(
+                            request.requestPath().pathWithinApplication()
+                    ));
+
+            if (skipJwtClaims) {
+                return next.handle(request);
+            }
+
+            return next.handle(jwtClaimsFilter.apply(request));
+        });
     }
 }
